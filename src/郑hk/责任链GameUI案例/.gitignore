@@ -1,0 +1,9 @@
+/build/
+/build-cmake/
+/恢复备份/
+__pycache__/
+*.pyc
+*.tmp
+*.bak
+/results/
+!/GameUIVisualizer.exe
