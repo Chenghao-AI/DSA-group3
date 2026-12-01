@@ -45,7 +45,7 @@ private:
     LifetimeStats& stats_;
 };
 
-class DarkRoast final : public Beverage {
+class DarkRoast : public Beverage {
 public:
     explicit DarkRoast(LifetimeStats& stats) : Beverage(stats) {}
     int costInCents() const override { return 99; }
@@ -60,6 +60,16 @@ public:
 
 private:
     std::shared_ptr<Beverage> wrapped_;
+};
+
+template <typename Base>
+class StaticMocha : public Base {
+public:
+    using Base::Base;
+
+    int costInCents() const override {
+        return Base::costInCents() + 20;
+    }
 };
 
 std::shared_ptr<Beverage> makeDoubleMocha(LifetimeStats& stats) {
@@ -113,6 +123,28 @@ void demonstrateSharedLifetime() {
     single.reset();
     assert(stats.alive == 0);
     stats.print("After single.reset()");
+}
+
+void demonstrateStaticDecorator() {
+    using DoubleMocha = StaticMocha<StaticMocha<DarkRoast>>;
+    std::cout << "\n=== Static decorator ===\n";
+
+    LifetimeStats dynamicStats;
+    LifetimeStats staticStats;
+    {
+        const auto dynamicOrder = makeDoubleMocha(dynamicStats);
+        const std::shared_ptr<Beverage> staticOrder = std::make_shared<DoubleMocha>(staticStats);
+        const int dynamicPrice = dynamicOrder->costInCents();
+        const int staticPrice = staticOrder->costInCents();
+
+        assert(dynamicPrice == 139 && staticPrice == dynamicPrice);
+        assert(dynamicStats.alive == 3 && staticStats.alive == 1);
+        std::cout << "Dynamic double mocha: " << dynamicPrice
+                  << " cents, complete objects=" << dynamicStats.alive << '\n';
+        std::cout << "Static double mocha: " << staticPrice
+                  << " cents, complete objects=" << staticStats.alive << '\n';
+    }
+    assert(dynamicStats.alive == 0 && staticStats.alive == 0);
 }
 
 void demonstrateRecipeSharing() {
@@ -227,6 +259,7 @@ void demonstrateChainPriority() {
 int main() {
     demonstrateDecorator();
     demonstrateSharedLifetime();
+    demonstrateStaticDecorator();
     demonstrateRecipeSharing();
     demonstrateChain();
     demonstrateChainPriority();
