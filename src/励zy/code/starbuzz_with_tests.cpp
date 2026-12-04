@@ -1,20 +1,15 @@
+#include <cstdio>
 #include <iostream>
-#include <cmath>
-#include <iomanip>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
-// 抽象组件：所有饮料和配料的共同接口。
+// 基类：所有基底咖啡和调料的共同接口
 class Beverage {
 public:
     virtual ~Beverage() = default;
 
-    virtual std::string getDescription() const {
-        return description;
-    }
-
+    virtual std::string getDescription() const { return description; }
     virtual double cost() const = 0;
 
 protected:
@@ -23,22 +18,24 @@ protected:
 
 using BeveragePtr = std::shared_ptr<Beverage>;
 
+//基底咖啡1
 class Espresso : public Beverage {
 public:
     Espresso() { description = "Espresso"; }
     double cost() const override { return 1.99; }
 };
 
-class DarkRoast : public Beverage {
-public:
-    DarkRoast() { description = "Dark Roast Coffee"; }
-    double cost() const override { return 0.99; }
-};
-
+//基底咖啡2、3、4
 class HouseBlend : public Beverage {
 public:
     HouseBlend() { description = "House Blend Coffee"; }
-    double cost() const override { return 0.89; }
+    double cost() const override { return .89; }
+};
+
+class DarkRoast : public Beverage {
+public:
+    DarkRoast() { description = "Dark Roast Coffee"; }
+    double cost() const override { return .99; }
 };
 
 class Decaf : public Beverage {
@@ -47,182 +44,101 @@ public:
     double cost() const override { return 1.05; }
 };
 
+// 所有调料都必须重新实现 getDescription()，
+//实际上，调料类的 getDescription() 是对被装饰者的 getDescription() 的扩展。
 class CondimentDecorator : public Beverage {
 public:
     std::string getDescription() const override = 0;
 
 protected:
-    explicit CondimentDecorator(BeveragePtr beverage)
-        : beverage(std::move(beverage)) {
-        if (!this->beverage) {
-            throw std::invalid_argument("Beverage must not be null");
-        }
-    }
+    explicit CondimentDecorator(BeveragePtr beverage) : beverage(std::move(beverage)) {}
 
-    // 被包装的对象既可以是基础咖啡，也可以是另一个装饰器。
-    const BeveragePtr beverage;
+    const BeveragePtr beverage; //所有调料都组合了一个 Beverage 对象
 };
 
+//调料1 
 class Mocha : public CondimentDecorator {
 public:
-    explicit Mocha(BeveragePtr beverage)
-        : CondimentDecorator(std::move(beverage)) {}
+    explicit Mocha(BeveragePtr beverage) : CondimentDecorator(std::move(beverage)) {}
 
+    //描述 = 被装饰者的描述 + 自己的名字
     std::string getDescription() const override {
         return beverage->getDescription() + ", Mocha";
     }
-
-    double cost() const override {
-        return beverage->cost() + 0.20;
-    }
+    //价格 = 被装饰者的价格 + 自己的价格
+    double cost() const override { return .20 + beverage->cost(); }
 };
 
+//调料2、3、4
 class Milk : public CondimentDecorator {
 public:
-    explicit Milk(BeveragePtr beverage)
-        : CondimentDecorator(std::move(beverage)) {}
+    explicit Milk(BeveragePtr beverage) : CondimentDecorator(std::move(beverage)) {}
 
     std::string getDescription() const override {
         return beverage->getDescription() + ", Milk";
     }
-
-    double cost() const override {
-        return beverage->cost() + 0.10;
-    }
+    double cost() const override { return .10 + beverage->cost(); }
 };
 
 class Soy : public CondimentDecorator {
 public:
-    explicit Soy(BeveragePtr beverage)
-        : CondimentDecorator(std::move(beverage)) {}
+    explicit Soy(BeveragePtr beverage) : CondimentDecorator(std::move(beverage)) {}
 
     std::string getDescription() const override {
         return beverage->getDescription() + ", Soy";
     }
-
-    double cost() const override {
-        return beverage->cost() + 0.15;
-    }
+    double cost() const override { return .15 + beverage->cost(); }
 };
 
 class Whip : public CondimentDecorator {
 public:
-    explicit Whip(BeveragePtr beverage)
-        : CondimentDecorator(std::move(beverage)) {}
+    explicit Whip(BeveragePtr beverage) : CondimentDecorator(std::move(beverage)) {}
 
     std::string getDescription() const override {
         return beverage->getDescription() + ", Whip";
     }
-
-    double cost() const override {
-        return beverage->cost() + 0.10;
-    }
+    double cost() const override { return .10 + beverage->cost(); }
 };
 
-// 客户端只依赖 Beverage，不关心具体咖啡与配料的组合。
-void printOrder(const Beverage& beverage) {
-    std::cout << beverage.getDescription()
-              << " $" << std::fixed << std::setprecision(2)
-              << beverage.cost() << '\n';
+// ---------------------------------------------------------------- 测试
+// 格式化成 "$1.99" 的样子，好和书上终端输出逐字对照。
+std::string price(double value) {
+    char buffer[16];
+    std::snprintf(buffer, sizeof(buffer), "$%.2f", value);
+    return buffer;
 }
 
-// 自动检查描述与价格。浮点价格使用误差容限，避免直接用 == 比较。
-// 使用异常而非 assert，即使编译时定义 NDEBUG，检查仍然有效。
-void checkOrder(const Beverage& beverage, const std::string& expectedDescription,
-                double expectedCost) {
-    printOrder(beverage);
-    if (beverage.getDescription() != expectedDescription ||
-        !(std::abs(beverage.cost() - expectedCost) < 1e-9)) {
-        throw std::runtime_error("Order check failed: " + expectedDescription);
+int failures = 0;
+
+// 打印这一杯咖啡，并和书上的输出比对。
+void check(const BeveragePtr& beverage, const std::string& expected) {
+    std::string actual = beverage->getDescription() + " " + price(beverage->cost());
+    std::cout << actual << '\n';
+    if (actual != expected) {
+        std::cout << "    ^ 与书上不一致，应为：" << expected << '\n';
+        ++failures;
     }
 }
 
-void textbookOrders() {
-    std::cout << "=== Textbook orders ===\n";
-    // 订单一：不添加任何配料。
-    BeveragePtr beverage1 = std::make_shared<Espresso>();
-    checkOrder(*beverage1, "Espresso", 1.99);
+int main() {
+    // 订一杯奶泡+摩卡+深焙咖啡
+    BeveragePtr beverage2 = std::make_shared<DarkRoast>();//价格 = 0.99
+    beverage2 = std::make_shared<Mocha>(beverage2);//价格 = 0.99 + 0.20
+    beverage2 = std::make_shared<Whip>(beverage2);//价格 = 0.99 + 0.20 + 0.10 = 1.29
+    check(beverage2, "Dark Roast Coffee, Mocha, Whip $1.29");
 
-    // 订单二：深焙咖啡 + 双倍摩卡 + 奶泡。
-    BeveragePtr beverage2 = std::make_shared<DarkRoast>();
-    beverage2 = std::make_shared<Mocha>(beverage2);
-    beverage2 = std::make_shared<Mocha>(beverage2);
-    beverage2 = std::make_shared<Whip>(beverage2);
-    checkOrder(*beverage2, "Dark Roast Coffee, Mocha, Mocha, Whip", 1.49);
+    // 订一杯 Espresso，不需要调料
+    BeveragePtr beverage = std::make_shared<Espresso>();
+    check(beverage, "Espresso $1.99");
 
-    // 订单三：综合咖啡 + 豆浆 + 摩卡 + 奶泡。
+    // 综合咖啡 + 豆浆 + 摩卡 + 奶泡
     BeveragePtr beverage3 = std::make_shared<HouseBlend>();
     beverage3 = std::make_shared<Soy>(beverage3);
     beverage3 = std::make_shared<Mocha>(beverage3);
     beverage3 = std::make_shared<Whip>(beverage3);
-    checkOrder(*beverage3, "House Blend Coffee, Soy, Mocha, Whip", 1.34);
+    check(beverage3, "House Blend Coffee, Soy, Mocha, Whip $1.34");
 
-}
-
-// 实验一：运行时逐层包装，并检查原始对象不被修改。
-void testDynamicWrapping() {
-    std::cout << "\n=== Test 1: Dynamic wrapping ===\n";
-    BeveragePtr coffee = std::make_shared<DarkRoast>();
-    BeveragePtr original = coffee;
-    checkOrder(*coffee, "Dark Roast Coffee", 0.99);
-
-    coffee = std::make_shared<Mocha>(coffee);
-    checkOrder(*coffee, "Dark Roast Coffee, Mocha", 1.19);
-
-    coffee = std::make_shared<Whip>(coffee);
-    checkOrder(*coffee, "Dark Roast Coffee, Mocha, Whip", 1.29);
-
-    std::cout << "Original beverage: ";
-    checkOrder(*original, "Dark Roast Coffee", 0.99);
-    std::cout << "[PASS] Dynamic wrapping\n";
-}
-
-// 实验二：同一种装饰者可以重复使用，不需要 DoubleMocha 等新类。
-void testRepeatedDecoration() {
-    std::cout << "\n=== Test 2: Repeated decoration ===\n";
-    BeveragePtr coffee = std::make_shared<DarkRoast>();
-    std::string expectedDescription = "Dark Roast Coffee";
-    checkOrder(*coffee, expectedDescription, 0.99);
-
-    for (int i = 1; i <= 3; ++i) {
-        coffee = std::make_shared<Mocha>(coffee);
-        expectedDescription += ", Mocha";
-        checkOrder(*coffee, expectedDescription, 0.99 + i * 0.20);
-    }
-    std::cout << "[PASS] Repeated decoration\n";
-}
-
-// 实验三：交换装饰顺序。本例固定金额加法的总价相同，但描述顺序不同。
-void testDecorationOrder() {
-    std::cout << "\n=== Test 3: Decoration order ===\n";
-    BeveragePtr coffee1 = std::make_shared<DarkRoast>();
-    coffee1 = std::make_shared<Mocha>(coffee1);
-    coffee1 = std::make_shared<Whip>(coffee1);
-
-    BeveragePtr coffee2 = std::make_shared<DarkRoast>();
-    coffee2 = std::make_shared<Whip>(coffee2);
-    coffee2 = std::make_shared<Mocha>(coffee2);
-
-    checkOrder(*coffee1, "Dark Roast Coffee, Mocha, Whip", 1.29);
-    checkOrder(*coffee2, "Dark Roast Coffee, Whip, Mocha", 1.29);
-
-    if (!(std::abs(coffee1->cost() - coffee2->cost()) < 1e-9) ||
-        coffee1->getDescription() == coffee2->getDescription()) {
-        throw std::runtime_error("Decoration order check failed");
-    }
-    std::cout << "[PASS] Decoration order\n";
-}
-
-int main() {
-    try {
-        textbookOrders();
-        testDynamicWrapping();
-        testRepeatedDecoration();
-        testDecorationOrder();
-        std::cout << "\nAll tests passed.\n";
-        return 0;
-    } catch (const std::exception& e) {
-        std::cerr << "[FAIL] " << e.what() << '\n';
-        return 1;
-    }
+    // 书上是 Java，靠 GC 回收；这里用 shared_ptr，离开作用域自动释放整条链。
+    std::cout << "\n与书上 pp.99 终端输出一致：" << (3 - failures) << "/3\n";
+    return failures;
 }

@@ -3,6 +3,14 @@
 资料/*
 !资料/README.md
 
+# 课堂录屏（共 2.9GB，单文件 1.5GB，远超 GitHub 100MB 单文件上限）
+# 视频走网盘/群文件，不入库；需要时把链接写到 docs/讲解录制情况/README.md
+docs/讲解录制情况/
+*.mp4
+*.mov
+*.avi
+
+
 # WorkBuddy 工程数据与工具缓存
 .workbuddy/
 .slidep/
